@@ -14,14 +14,14 @@ import (
 	"strings"
 	"time"
 
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
-	"github.com/muesli/termenv"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/colorprofile"
 )
 
 // Configuration constants
 const (
-	version         = "0.2.1"
+	version         = "0.2.3"
 	defaultShell    = "/bin/bash"
 	defaultTriesDir = "src/tries"
 	configFileName  = "config"
@@ -773,7 +773,7 @@ func performClone(cloneURL, basePath string) (string, error) {
 }
 
 func (m model) Init() tea.Cmd {
-	return tea.EnterAltScreen
+	return nil
 }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -791,7 +791,18 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.height = 1
 		}
 
-	case tea.KeyMsg:
+	case tea.PasteMsg:
+		// A paste must never confirm a deletion, so treat it as a cancel.
+		if m.confirmDelete {
+			m.confirmDelete = false
+			m.deleteTarget = nil
+			return m, nil
+		}
+		if !m.inputMode {
+			m.appendSearch(msg.Content)
+		}
+
+	case tea.KeyPressMsg:
 		// Handle input mode for new directory name
 		if m.inputMode {
 			switch msg.String() {
@@ -819,8 +830,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 			default:
 				// Handle character input
-				if len(msg.String()) == 1 {
-					m.newName += msg.String()
+				if len(msg.Text) == 1 {
+					m.newName += msg.Text
 				}
 			}
 			return m, nil
@@ -981,23 +992,28 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.cursor = 0
 			m.scrollOffset = 0
 
+		case "space":
+			// Ignored so that typing "thread pool" still matches "thread-pool".
+
 		default:
-			// Handle character input for search (including paste)
-			switch msg.Type {
-			case tea.KeyRunes:
-				// This handles both single chars and pasted content
-				input := string(msg.Runes)
-				if isValidSearchInput(input) {
-					m.searchTerm += input
-					m.filterTries()
-					m.cursor = 0
-					m.scrollOffset = 0
-				}
-			}
+			// Handle character input for search
+			m.appendSearch(msg.Text)
 		}
 	}
 
 	return m, nil
+}
+
+// appendSearch adds typed or pasted text to the search term, ignoring input
+// that contains unsupported characters.
+func (m *model) appendSearch(input string) {
+	if !isValidSearchInput(input) {
+		return
+	}
+	m.searchTerm += input
+	m.filterTries()
+	m.cursor = 0
+	m.scrollOffset = 0
 }
 
 func (m *model) adjustScroll() {
@@ -1013,7 +1029,13 @@ func (m *model) adjustScroll() {
 	}
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	return v
+}
+
+func (m model) render() string {
 	if m.quitting {
 		return ""
 	}
@@ -1392,21 +1414,17 @@ func main() {
 	// Run the TUI
 	m := initialModel(searchTerm, config)
 	tty, ttyErr := openTTY()
-	var p *tea.Program
-	if ttyErr != nil {
-		if selectOnly {
-			lipgloss.SetColorProfile(termenv.ANSI256)
-			p = tea.NewProgram(m, tea.WithAltScreen(), tea.WithOutput(os.Stderr))
-		} else {
-			p = tea.NewProgram(m, tea.WithAltScreen())
-		}
-	} else {
+	var opts []tea.ProgramOption
+	if ttyErr == nil {
 		defer tty.Close()
-		if selectOnly {
-			lipgloss.SetColorProfile(termenv.ANSI256)
-		}
-		p = tea.NewProgram(m, tea.WithAltScreen(), tea.WithInput(tty), tea.WithOutput(tty))
+		opts = append(opts, tea.WithInput(tty), tea.WithOutput(tty))
+	} else if selectOnly {
+		opts = append(opts, tea.WithOutput(os.Stderr))
 	}
+	if selectOnly {
+		opts = append(opts, tea.WithColorProfile(colorprofile.ANSI256))
+	}
+	p := tea.NewProgram(m, opts...)
 
 	finalModel, err := p.Run()
 	if err != nil {
