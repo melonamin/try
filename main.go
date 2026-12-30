@@ -1142,7 +1142,7 @@ func (m model) render() string {
 	b.WriteString(helpStyle.Render("↑↓/Ctrl+j,k: Navigate Enter: Select Ctrl+N: Quick new Ctrl+D: Delete"))
 	b.WriteString("\n")
 	// Action hints
-	b.WriteString(helpStyle.Render("ESC/q: Quit"))
+	b.WriteString(helpStyle.Render("ESC: Quit"))
 
 	return b.String()
 }
@@ -1600,7 +1600,7 @@ NAVIGATION:
   Ctrl+D       Delete selected directory
   Backspace    Delete search character
   Ctrl+U       Clear search
-  ESC or q     Cancel and exit
+  ESC          Cancel and exit
 
 CONFIGURATION:
   Environment variables (override config file):
