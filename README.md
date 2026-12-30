@@ -25,6 +25,12 @@ brew tap melonamin/formulae
 brew install try
 ```
 
+### mise
+
+```bash
+mise use -g github:melonamin/try
+```
+
 ### Download Pre-built Binaries
 
 Download the latest release from [GitHub Releases](https://github.com/melonamin/try/releases):
@@ -145,7 +151,7 @@ try --help                               # See all options
 - `Ctrl+N` - Quick create new experiment
 - `Ctrl+D` - Delete selected directory
 - `Ctrl+U` - Clear search
-- `ESC/q` - Cancel and exit
+- `ESC` - Cancel and exit
 - Just type to filter
 
 ## Configuration
